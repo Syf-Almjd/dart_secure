@@ -1,422 +1,360 @@
-# <h1 align="center">🛡️ Dart Secure 🛡️</h1>
-[![Pub Package](https://img.shields.io/pub/v/dart_secure?label=Pub&logo=dart)](https://pub.dev/packages/dart_secure)
-[![Star on Github](https://img.shields.io/github/stars/Syf-almjd/TaskForce_HRMS.svg?style=flat&logo=github&colorB=deeppink&label=Stars)](https://github.com/Syf-Almjd/dart_secure)
-[![Forks on Github](https://img.shields.io/github/forks/Syf-almjd/TaskForce_HRMS?color=orange&label=Forks&logo=github)](https://github.com/Syf-Almjd/dart_secure)
-[![Contributors](https://img.shields.io/github/contributors/Syf-almjd/TaskForce_HRMS.svg?style=flat&logo=github&colorB=yellow&label=Contributors)](https://github.com/Syf-Almjd/dart_secure)
-[![Code size](https://img.shields.io/github/languages/code-size/Syf-almjd/TaskForce_HRMS?logo=github&color=blue&label=Size)](https://github.com/Syf-Almjd/dart_secure)
-[![License: MIT](https://img.shields.io/github/license/Syf-almjd/TaskForce_HRMS?label=License&color=red&logo=Leanpub)](https://opensource.org/licenses/MIT)
-[![Platform](https://img.shields.io/badge/Platform-Android%20|%20iOS%20-blue.svg?logo=flutter)](https://pub.dev/packages/dart_secure)
+<p align="center">
+  <img src="assets/dartSecure.png" alt="Dart Secure" width="480">
+</p>
 
-[//]: # ([![Build Status]&#40;https://github.com/Syf-almjd/TaskForce_HRMS/actions/workflows/format-analyze-test.yml/badge.svg&#41;]&#40;https://github.com/Syf-almjd/dart_secure/actions?query=workflow%3A&#41;)
+<p align="center">
+  <a href="https://pub.dev/packages/dart_secure"><img src="https://img.shields.io/pub/v/dart_secure?label=pub.dev&logo=dart" alt="pub.dev version"></a>
+  <a href="https://github.com/Syf-Almjd/dart_secure/actions/workflows/ci.yml"><img src="https://github.com/Syf-Almjd/dart_secure/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0"></a>
+</p>
 
+**Dart Secure is a Flutter package that bundles common app-side security helpers (biometric login, Firebase auth gating, temporary lockout, client validation and data encryption) behind a small function-based API.**
 
+Used by 700+ active users.
 
-A Dart package that provides functionalities to enhance user authentication and data encryption in Dart applications. This package integrates multiple cybersecurity practices to secure sensitive user data and interactions. The package includes the following features:
+## Why this exists
+
+Most Flutter apps rebuild the same security plumbing: ask for a fingerprint, send signed-out users back to the login screen, slow down repeated failed logins, block a revoked client build, and keep a few sensitive strings out of plain text. Each of those means picking a package, reading its platform notes, and writing glue code. `dart_secure` wraps `local_auth`, `firebase_auth`, `encrypt`, `crypto` and `http` behind one import, so each of those tasks is a single function call or widget.
+
+It is a convenience layer, not a cryptography library. Read [Security considerations](#security-considerations) before you use the encryption helpers for anything sensitive.
+
+## Contents
+
+- [Features](#features)
+- [Architecture](#architecture)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Usage](#usage)
+- [Example app](#example-app)
+- [Project structure](#project-structure)
+- [Security considerations](#security-considerations)
+- [Testing](#testing)
+- [Limitations and known issues](#limitations-and-known-issues)
+- [Contributing](#contributing)
+- [License](#license)
+
 ## Features
 
-#### 🔐 Temporary Lock User
-#### 🔑 User Authentication Monitoring
-#### ✋ Biometric User Authentication
-#### 🔒 InApp Data Encryption
-#### 🔓 InApp Data Decryption
-#### 🔐 Symmetric Encryption & Decryption
-#### #️⃣ Hashing Data
-#### ✅ Client Validation
+### Implemented
 
-##
-# 📖 Getting Started
+Every item below is exported from `package:dart_secure/dart_secure.dart` and backed by code in `lib/`.
 
-To use this package, add `dart_secure` as a dependency in your `pubspec.yaml` file:
+| Feature | Public API | Source | Built on |
+| --- | --- | --- | --- |
+| Biometric authentication | `biometricAuth()`, `AuthenticationStatus`, `BiometricAuthType` | `lib/src/biometric_auth.dart` | `local_auth` |
+| Firebase auth state gating (signed-in / signed-out / admin / blocked UID routing) | `userAuthMonitor()`, `CheckFirebaseAuthentication` | `lib/src/user_auth_monitor.dart` | `firebase_auth` |
+| Temporary user lockout screen with countdown (back navigation disabled) | `tempLockUser()` | `lib/src/temp_lock_user.dart` | Flutter `Navigator`, `PopScope` |
+| AES encryption and decryption with a random IV per call | `inAppEncrypt()`, `inAppDecrypt()` | `lib/src/in_app_encryption.dart`, `lib/src/in_app_decryption.dart` | `encrypt` (AES, default SIC/CTR mode, PKCS7) |
+| Salsa20 reversible encoding | `symmetricEncrypt()`, `symmetricDecryption()` | same as above | `encrypt` (Salsa20) |
+| Salted SHA-256 hashing | `hashEncrypt()` | `lib/src/in_app_encryption.dart` | `crypto` |
+| Remote client validation (kill switch for an app build) | `ClientValidator.setBackendBaseUrl()`, `ClientValidator.validateClient()` | `lib/src/validate_client.dart` | `http` |
+| "Server is down" screen | `ServerDownPage` | `lib/ui/server_down_page.dart` | Flutter Material |
+
+### Planned / experimental
+
+Nothing below is implemented yet. These are gaps found while reading the code, listed so nobody mistakes them for features.
+
+- **Not implemented:** persisting the temporary lock across app restarts. The lock lives only in the navigation stack.
+- **Not implemented:** counting failed login attempts. `tempLockUser()` locks when you call it; deciding when to call it is up to your app.
+- **Not implemented:** caller-supplied keys for `symmetricEncrypt()`. The Salsa20 key is currently fixed inside the package (see [Security considerations](#security-considerations)).
+- **Not implemented:** a slow password hash (PBKDF2, bcrypt, scrypt, Argon2). `hashEncrypt()` is one round of SHA-256.
+- **Experimental:** `ClientValidator` defaults to a hard-coded backend URL and *fails open*. Treat it as a soft kill switch, not an access control.
+- **Unknown:** platform support beyond Android and iOS. The repository has desktop and web runner folders from the Flutter template, but only Android and iOS setup is documented and nothing is tested on other platforms.
+
+## Architecture
+
+The package has no internal state management layer. Each feature is a top-level function, a widget, or a static class that calls straight into one third-party package. There is no shared service, no dependency injection, and the features do not depend on each other.
+
+```mermaid
+flowchart LR
+    App["Your Flutter app"] --> Entry["package:dart_secure/dart_secure.dart"]
+
+    subgraph lib["lib/"]
+        Entry --> Bio["src/biometric_auth.dart<br/>biometricAuth()"]
+        Entry --> Mon["src/user_auth_monitor.dart<br/>userAuthMonitor()<br/>CheckFirebaseAuthentication"]
+        Entry --> Lock["src/temp_lock_user.dart<br/>tempLockUser()"]
+        Entry --> Enc["src/in_app_encryption.dart<br/>inAppEncrypt() · symmetricEncrypt() · hashEncrypt()"]
+        Entry --> Dec["src/in_app_decryption.dart<br/>inAppDecrypt() · symmetricDecryption()"]
+        Entry --> Val["src/validate_client.dart<br/>ClientValidator"]
+        Entry --> Down["ui/server_down_page.dart<br/>ServerDownPage"]
+    end
+
+    Bio --> LocalAuth[("local_auth")]
+    Mon --> FirebaseAuth[("firebase_auth<br/>authStateChanges()")]
+    Lock --> Nav[("Flutter Navigator<br/>+ PopScope")]
+    Enc --> Encrypt[("encrypt<br/>AES / Salsa20")]
+    Enc --> Crypto[("crypto<br/>SHA-256")]
+    Dec --> Encrypt
+    Val --> Http[("http<br/>POST baseUrl + clientId")]
+```
+
+How the two stateful pieces behave:
+
+- **`userAuthMonitor`** returns a `CheckFirebaseAuthentication` widget that listens to `FirebaseAuth.instance.authStateChanges()` in a `StreamBuilder`. A signed-in user whose UID equals `adminUID` gets `adminPage`; a UID in `blockUID` gets `userBlockedPage` (or the text "You are blocked!"); any other signed-in user gets `authenticatedUserPage`; a signed-out user gets `unAuthenticatedUserPage`.
+- **`tempLockUser`** calls `Navigator.pushReplacement` with a private countdown page. The page wraps itself in `PopScope(canPop: false)`, counts down once per second from a `Stream<int>`, and at zero calls `pushReplacement` again with `afterCountNavigateTo`.
+
+## Tech stack
+
+Versions are the constraints in [`pubspec.yaml`](pubspec.yaml) at package version **2.0.0**.
+
+| | Constraint |
+| --- | --- |
+| Dart SDK | `>=3.7.0 <4.0.0` |
+| Flutter | `>=3.29.0` |
+| `local_auth` | `^3.0.1` |
+| `firebase_auth` | `^6.5.3` |
+| `firebase_core` | `^4.11.0` |
+| `encrypt` | `^5.0.3` |
+| `crypto` | `^3.0.7` |
+| `http` | `^1.6.0` |
+| `flutter_lints` (dev) | `^4.0.0` |
+| `flutter_test` (dev) | SDK |
+
+## Getting started
+
+### Prerequisites
+
+- Flutter `>=3.29.0` with Dart `>=3.7.0 <4.0.0` (from `pubspec.yaml`). CI runs on Flutter 3.38.5, the version this repository is verified against. See [Known issues](#limitations-and-known-issues) about the committed lockfile.
+- For `userAuthMonitor`: a Firebase project configured for your app, and `Firebase.initializeApp()` called before the widget is built.
+- For `biometricAuth`: the platform setup below.
+
+### Install
 
 ```yaml
 dependencies:
-  dart_secure: ^(check current version)
+  dart_secure: ^2.0.0
 ```
 
-Then import the necessary features in your Dart code:
+```sh
+flutter pub get
+```
 
 ```dart
 import 'package:dart_secure/dart_secure.dart';
 ```
 
-[//]: # (## Platform Support️:)
+### Platform setup for biometrics
 
-[//]: # (<table>)
+These steps come from the `local_auth` plugin, which `biometricAuth()` wraps.
 
-[//]: # (<thead>)
+**iOS:** add a Face ID usage string to `ios/Runner/Info.plist`:
 
-[//]: # (<tr>)
-
-[//]: # (<th align="center">Android</th>)
-
-[//]: # (<th align="center">iOS</th>)
-
-[//]: # (<th align="center">MacOS</th>)
-
-[//]: # (<th align="center">Web</th>)
-
-[//]: # (<th align="center">Linux</th>)
-
-[//]: # (<th align="center">Windows</th>)
-
-[//]: # (</tr>)
-
-[//]: # (</thead>)
-
-[//]: # (<tbody>)
-
-[//]: # (<tr>)
-
-[//]: # (<td align="center">✔️</td>)
-
-[//]: # (<td align="center">✔️</td>)
-
-[//]: # (<td align="center">✔️</td>)
-
-[//]: # (<td align="center">✔️</td>)
-
-[//]: # (<td align="center">✔️</td>)
-
-[//]: # (<td align="center">✔️</td>)
-
-[//]: # (</tr>)
-
-[//]: # (</tbody>)
-
-[//]: # (</table>)
-
-###
-# Features
-###
-
-
-## 🔐 Temporary Lock User
-
-
-You can use the `tempLockUser` method to lock the user after multiple failed login attempts. This function takes the following parameters:
-
-- `context` (required): The `BuildContext` of the current screen.
-- `time` (optional): The duration in seconds for which the user will be locked. Default is 30 seconds.
-- `afterCountNavigateTo` (required): The widget to navigate to after the countdown timer finishes.
-- `lockedPageMessage` (optional): The message to display on the locked user page. Default is "You are temporarily locked."
-
-```dart
-Future<void> lockUser() async {
-  await tempLockUser(
-    context,
-    time: 60, // Lock user for 60 seconds
-    afterCountNavigateTo: HomeScreen(), // Navigate to HomeScreen after timer finishes
-    lockedPageMessage: "Your account has been temporarily locked for security reasons.",
-  );
-}
-```
-
-#### Customization
-
-You can customize the appearance of the countdown timer page by modifying the `_countdownPage` function. This function creates the UI displayed to the user during the lockout period.
-
-#### Note
-
-- The package uses a `StreamBuilder` to display the countdown timer and navigate to the next page once the timer completes.
-- The countdown timer can't be bypassed by pressing the back button.
-
-#### Example
-
-Here's a simple example of how to use the feature:
-
-```dart
-//Temporary lock the user
-void TempLockThisUser() {
-  // Simulate a failed login attempt
-  tempLockUser(context, afterCountNavigateTo: LoginPage());
-}
-```
-
-##
-
-## 🔑 User Authentication Monitoring for Firebase 
-
-The `userAuthMonitor` feature allows you to monitor user authentication using Firebase Auth and display different pages based on the user's authentication state. This can be particularly useful for managing user access and providing a seamless experience for authenticated and unauthenticated users.
-
-
-```yaml
-dependencies:
-  flutter:
-    sdk: flutter
-  firebase_auth: ^<latest_version>
-```
-
-#### Usage
-
-To get started with user authentication monitoring, you can use the `userAuthMonitor` function provided by the `dart_secure` package. This function takes various parameters to customize the behavior based on your requirements:
-
-- `authenticatedUserPage`: The page/widget to be shown when the user is authenticated.
-- `unAuthenticatedUserPage`: The page/widget to be shown when the user is not authenticated.
-- `adminUID`: The UID of the admin user (optional). If provided, a specific admin page can be shown.
-- `adminPage`: The page/widget to be shown if the authenticated user's UID matches the `adminUID`.
-- `blockUID`: A list of UIDs representing blocked users (optional). Blocked users will see the `userBlockedPage`.
-- `userBlockedPage`: The page/widget to be shown for blocked users.
-
-Here's an example of how you can use this feature:
-
-```dart
-import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:dart_secure/dart_secure.dart';
-
-void main() {
-  runApp(MyApp());
-}
-
-class MyApp extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      home: userAuthMonitor(
-        authenticatedUserPage: HomePage(),
-        unAuthenticatedUserPage: LoginPage(),
-        adminUID: 'your_admin_uid_here',
-        adminPage: AdminPage(),
-        blockUID: ['blocked_user_uid_1', 'blocked_user_uid_2'],
-        userBlockedPage: UserBlockedPage(),
-      ),
-    );
-  }
-}
-
-// Define your pages/widgets here (HomePage, LoginPage, AdminPage, UserBlockedPage).
-```
-
-This example demonstrates how to create a seamless user authentication experience with custom pages for different user states. Make sure to replace placeholder values with your actual implementation.
-
-##
-
-This new section provides an explanation of the new feature, its installation, usage, and a sample code snippet for integrating it into your Flutter application. Make sure to adjust the placeholders and example code to fit your actual implementation and requirements.
-
-##
-
-## 🧑✋ Biometric User Authentication
-Note that this plugin works with both Touch ID and Face ID. However, to use Face ID, you need to add the following to your Info.plist file:
-
-#### iOS Integration
-
-```markdown
+```xml
 <key>NSFaceIDUsageDescription</key>
 <string>Why is my app authenticating using Face ID?</string>
 ```
 
-#### Android Integration
+**Android:**
 
-- The plugin will build and run on SDK 16+, but `isDeviceSupported()` will return false before SDK 23 (Android 6.0).
-
-#### Activity Changes
-
-`local_auth` requires the use of a `FragmentActivity` instead of an `Activity`. To update your application:
-
-If you are using `FlutterActivity` directly, change it to `FlutterFragmentActivity` in your `AndroidManifest.xml`.
-
-If you are using a custom activity, update your `MainActivity.java` or `MainActivity.kt` to inherit from `FlutterFragmentActivity`.
-
-#### Permissions
-
-Update your project's `AndroidManifest.xml` file to include the `USE_BIOMETRIC` permission:
+- Your activity must extend `FlutterFragmentActivity` instead of `FlutterActivity` (in `MainActivity.kt`/`.java`, or in `AndroidManifest.xml` if you use the activity directly).
+- Add the biometric permission to `AndroidManifest.xml`:
 
 ```xml
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.app">
-    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
-</manifest>
+<uses-permission android:name="android.permission.USE_BIOMETRIC"/>
 ```
 
-The `biometricAuth` feature offers a secure way to implement biometric user authentication in your app. It supports various biometric authentication methods on the device. Example usage:
+### Working on this repository
 
+```sh
+git clone https://github.com/Syf-Almjd/dart_secure.git
+cd dart_secure
+flutter pub get
+flutter analyze
+flutter test
+```
+
+## Usage
+
+### Biometric authentication
 
 ```dart
-getBiometric() async {
-  var authStatus = await biometricAuth();
-  if (authStatus == AuthenticationStatus.successful) {
-    print("Authentication successful, continue");
-  } else {
-    print("Authentication unsuccessful, try again");
-  }
+final status = await biometricAuth(
+  message: 'Confirm it is you',
+  biometricOnly: true,                       // do not fall back to device PIN
+  biometricAuthType: BiometricAuthType.strong, // optional: require a specific type
+);
+
+if (status == AuthenticationStatus.successful) {
+  // continue
+} else if (status == AuthenticationStatus.noBiometricAvailable) {
+  // fall back to password login
+} else {
+  // AuthenticationStatus.failed: let the user retry
 }
 ```
 
-##
+Other options: `stickyAuth` (passed to `local_auth` as `persistAcrossBackgrounding`) and `sensitiveTransaction`. `userErrorDialogs` is deprecated and ignored since `local_auth` 3.0.0. Any exception from `local_auth` is reported as `AuthenticationStatus.failed`.
 
-### 🔒 In-App Encryption
-
-The `InAppEncryption` feature allows you to encrypt sensitive data within your app using a specified encryption key:
+### Firebase auth gating
 
 ```dart
-String encryptedAddress = inAppEncrypt(text: "User's Address", key: "MyUsersAddress");
-```
-
-##
-
-
-### 🔐 Symmetric Encryption
-
-Use the `symmetricEncrypt` method to securely encrypt sensitive data using a 16-character symmetric key:
-
-```dart
-final encrypted = symmetricEncrypt(
-  text: 'Sensitive Information', // The text to encrypt
-  keyIV: '1234567890123456',     // Exactly 16-character key
-);
-
-print('Encrypted Data: $encrypted');
-```
-
-##
-### #️⃣ Hash Encryption
-
-The `hashEncrypt` feature securely hashes data with a salt, useful for scenarios like password storage:
-
-```dart
-String hashedAddress = hashEncrypt(
-  plainText: "User's Address",
-  keyIV: "MySaltKey1234567", // Salt value
+MaterialApp(
+  home: userAuthMonitor(
+    authenticatedUserPage: const HomePage(),
+    unAuthenticatedUserPage: const LoginPage(),
+    adminUID: 'your_admin_uid',        // optional
+    adminPage: const AdminPage(),      // optional
+    blockUID: const ['blocked_uid_1'], // optional
+    userBlockedPage: const BlockedPage(), // optional
+  ),
 );
 ```
 
-##
-
-### 🔓 In-App Decryption
-
-The `InAppDecryption` feature lets you decrypt encrypted data within your app using the appropriate decryption key:
+### Temporary lockout
 
 ```dart
-String encryptedAddress = InAppDecryption(cipher: "######################", key: "MyUsersAddress");
-```
-##
-
-### 🔓 Symmetric Decryption
-
-Use the `symmetricDecryption` method to decrypt data encrypted with `symmetricEncrypt`:
-
-```dart
-final decrypted = symmetricDecryption(
-  cipherText: 'NjY4ODZ3ZGJka2NzODg=', // Encrypted text
-  key: '1234567890123456',             // Same 16-character key used to encrypt
+// Call this from your own failed-login logic.
+await tempLockUser(
+  context,
+  time: 60,                                  // seconds, default 30
+  afterCountNavigateTo: const LoginPage(),   // required
+  lockedPageMessage: 'Too many attempts. Try again shortly.',
 );
-
-print('Decrypted Data: $decrypted');
 ```
 
-## ✅ Client Validation
+The current route is replaced, so the user cannot navigate back past the lock screen.
 
-The `ClientValidator` class provides a method to validate clients against a backend server and includes a UI page to inform users if the server is down.
-
-#### Usage
-
-To use the client validation feature:
-
-1.  **Set the Backend Base URL**: Before calling `validateClient`, configure your backend's base URL using `ClientValidator.setBackendBaseUrl()`. The client ID will be appended to this URL.
-
-    ```dart
-    import 'package:dart_secure/dart_secure.dart';
-
-    // In your app's initialization (e.g., main() or initState of your main widget)
-    ClientValidator.setBackendBaseUrl('https://vapp.alaqsa.tech/validate-app/');
-    ```
-
-2.  **Validate the Client**: Call `ClientValidator.validateClient()` with the client's ID.
-
-    ```dart
-    import 'package:dart_secure/dart_secure.dart';
-
-    Future<void> checkClientValidation(String clientId) async {
-      bool isValid = await ClientValidator.validateClient(clientId);
-
-      if (isValid) {
-        // Client is valid, or server is unreachable/error.
-        // You might need more sophisticated error handling in validateClient
-        // to distinguish between 'server returned true' and 'server error'.
-        print('Client $clientId is valid or server is down/error.');
-      } else {
-        // Client is explicitly not valid (server returned false).
-        print('Client $clientId is not valid. App access blocked.');
-        // Navigate to an unauthorized access page or block app usage.
-      }
-    }
-    ```
-
-#### Server Down Page
-
-The package also includes a `ServerDownPage` widget that you can use to display a user-friendly message when your application cannot reach the backend server.
+### Encryption and hashing
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:dart_secure/ui/server_down_page.dart';
+// AES. Key: up to 32 characters (padded with '#'). Output: "<ciphertext>:<iv>" in base64.
+final cipher = inAppEncrypt(text: "User's address", key: 'MyAppKey');
+final plain  = inAppDecrypt(cipherText: cipher, key: 'MyAppKey');
 
-// Example of navigating to the ServerDownPage
-void navigateToServerDown(BuildContext context) {
-  Navigator.of(context).push(
-    MaterialPageRoute(builder: (context) => const ServerDownPage()),
+// Salsa20. keyIV must be exactly 16 characters. Not confidential, see below.
+final encoded = symmetricEncrypt(text: 'Sensitive data', keyIV: '1234567890123456');
+final decoded = symmetricDecryption(cipherText: encoded, key: '1234567890123456');
+
+// SHA-256 of plainText + keyIV, as a 64-character hex string.
+final digest = hashEncrypt(plainText: 'value', keyIV: 'salt');
+```
+
+Invalid key lengths and malformed ciphertext throw `ArgumentError`.
+
+### Client validation
+
+```dart
+ClientValidator.setBackendBaseUrl('https://your-backend.example.com/validate-app/');
+
+final allowed = await ClientValidator.validateClient('client-id');
+if (!allowed) {
+  Navigator.of(context).pushReplacement(
+    MaterialPageRoute(builder: (_) => const ServerDownPage()),
   );
 }
 ```
 
+`validateClient` sends `POST <baseUrl><clientId>` with no body and reads `isAppValid` (or the legacy key `isAppVaild`) from a JSON response:
 
+| Server response | Result |
+| --- | --- |
+| 200 with `isAppValid: true` | `true` |
+| 200 with `isAppValid: false` | `false` |
+| 200 without the key | `true` |
+| Any non-200 status | `true` |
+| Network error or invalid JSON | `true` |
 
-## Release Notes
+Only an explicit `false` from the server blocks the client.
 
-### Version 2.0.0
-- Upgraded package dependencies to latest major versions (`local_auth ^3.0.1`, `firebase_auth ^6.5.3`, `firebase_core ^4.11.0`, `crypto ^3.0.7`).
-- Updated minimum SDK requirements to Dart 3.7.0 and Flutter 3.29.0.
-- Fixed `symmetricEncrypt` and `symmetricDecryption` mismatch by implementing Salsa20 decryption.
-- Optimized countdown timer stream in `tempLockUser` to remove the initial 1-second delay.
-- Fixed typo in validation client filename (`validate_client.dart`) and implementation, and exported it from the main entry point.
-- Exposed `CheckFirebaseAuthentication` public widget and fixed missing type annotations.
+## Example app
 
-### Version 0.6.6
-- Fixed missing type annotations, replaced deprecated `WillPopScope` with `PopScope`.
-- Fixed all example code errors and updated dependency constraints.
+[`example/example.dart`](example/example.dart) calls the public API for real:
 
-### Version 0.6.5
-- Fixed hidden bugs.
-- Included new symmetric encryption and decryption methods.
+- `main()` runs `inAppEncrypt`/`inAppDecrypt`, `symmetricEncrypt`/`symmetricDecryption` and `hashEncrypt`, and prints the results with `debugPrint`.
+- `DartSecureExampleApp` uses `userAuthMonitor` as the app's home, with placeholder admin, blocked, home and login pages.
+- `getBiometric()` and `tempLockThisUser()` show `biometricAuth` and `tempLockUser` calls. They are defined but not wired to a button.
 
-### Version 0.6.0
-- Added `ClientValidator` class and `ServerDownPage` UI widget.
+The example is a single file with no `pubspec.yaml` of its own. `flutter analyze` at the repository root checks it. To run it you need a Flutter app with Firebase configured, and a call to `Firebase.initializeApp()` added before `runApp`. The example does not include one.
 
-### Version 0.5.0
-- Included a new Temporary Lock User feature.
+## Project structure
 
-### Version 0.4.0
-- Added User Authentication Monitoring with examples.
+```
+dart_secure/
+├── lib/
+│   ├── dart_secure.dart            # public entry point (exports only)
+│   ├── src/
+│   │   ├── biometric_auth.dart     # biometricAuth, AuthenticationStatus, BiometricAuthType
+│   │   ├── user_auth_monitor.dart  # userAuthMonitor, CheckFirebaseAuthentication
+│   │   ├── temp_lock_user.dart     # tempLockUser + private countdown page
+│   │   ├── in_app_encryption.dart  # inAppEncrypt, symmetricEncrypt, hashEncrypt
+│   │   ├── in_app_decryption.dart  # inAppDecrypt, symmetricDecryption
+│   │   └── validate_client.dart    # ClientValidator
+│   └── ui/
+│       └── server_down_page.dart   # ServerDownPage
+├── example/
+│   └── example.dart                # usage example
+├── test/
+│   ├── dart_secure_test.dart            # encryption round-trips, hash
+│   ├── encryption_validation_test.dart  # key/IV validation, IV randomness, SHA-256 vector
+│   ├── client_validator_test.dart       # ClientValidator with a mocked HTTP client
+│   ├── widgets_test.dart                # ServerDownPage, tempLockUser countdown
+│   └── widget_test.dart                 # placeholder
+├── assets/dartSecure.png           # logo
+├── android/ ios/ macos/ linux/ windows/ web/   # Flutter template runner folders
+├── .github/                        # CI workflow, issue and PR templates
+├── analysis_options.yaml           # flutter_lints
+├── CHANGELOG.md
+├── CONTRIBUTING.md
+├── LICENSE                         # Apache License 2.0
+└── pubspec.yaml
+```
 
-### Version 0.3.0
-- Added illustrative examples for improved understanding and clarity.
+## Security considerations
 
-### Version 0.2.0
-- Enhanced Biometric documentation.
+These notes describe what the code does today. Read them before you rely on a helper for sensitive data.
 
-### Version 0.1.0
-- Initial release of the Dart Secure framework.
+**What the code does well**
 
-For more details and information about the package usage, refer to the [GitHub repository](https://github.com/Syf-Almjd/dart_secure).
+- `inAppEncrypt` generates a new 16-byte IV with `IV.fromSecureRandom` on every call and stores it with the ciphertext, so the same input encrypts differently each time.
+- Key length, keyIV length and ciphertext format are checked, and bad values throw `ArgumentError` instead of silently producing output.
+- `tempLockUser` replaces the route and blocks back navigation with `PopScope(canPop: false)`.
+- `biometricAuth` turns plugin exceptions into `AuthenticationStatus.failed`, so an error never counts as a successful login.
 
-If you encounter issues or have improvement suggestions, [open an issue](https://github.com/Syf-Almjd/dart_secure/issues) on GitHub.
+**What to be careful about**
 
+- **`symmetricEncrypt` is not confidential.** The 32-byte Salsa20 key is a constant in `lib/src/in_app_encryption.dart` and `lib/src/in_app_decryption.dart`, the same for every app that uses the package. Only the first 8 characters of `keyIV` are used, as the nonce. Anyone with the package source and those 8 characters can decrypt. Two messages encrypted with the same `keyIV` share a keystream. Treat this as obfuscation only.
+- **`inAppEncrypt` keys are not derived.** The key is padded to 32 characters with `#`; there is no key derivation function. A short or guessable key gives weak AES-256. The mode is the `encrypt` package default (SIC/CTR with PKCS7 padding) with no MAC, so tampering with the ciphertext is not detected.
+- **`hashEncrypt` is not a password hash.** It is a single SHA-256 of `plainText + keyIV`. That is fast, which makes brute force cheap. For passwords, use a slow KDF on the server.
+- **`ClientValidator` fails open.** Network errors, server errors and missing keys all return `true`. The default base URL is `https://vapp.alaqsa.tech/api/validate-app/`, so call `setBackendBaseUrl` with your own server. `clientId` is appended to the URL without encoding.
+- **`tempLockUser` is a UI lock only.** Restarting the app clears it. Enforce rate limits on your backend too.
+- **`userAuthMonitor` routing is client-side.** Admin and blocked UIDs are checked in the app. Back them with Firebase security rules or server checks; a modified client can skip a UI gate.
 
+## Testing
 
+```sh
+flutter test
+```
 
+| File | What it covers |
+| --- | --- |
+| `test/dart_secure_test.dart` | AES and Salsa20 round-trips; SHA-256 output is deterministic and 64 hex characters |
+| `test/encryption_validation_test.dart` | random IV per AES call; 32-character key limit; malformed ciphertext rejected; Unicode round-trip; Salsa20 keyIV length check and determinism; only the first 8 keyIV characters are used; SHA-256 known-answer vector; salt changes the digest |
+| `test/client_validator_test.dart` | request URL and method; valid, invalid and legacy `isAppVaild` responses; fail-open on a missing key, non-200 status and network error (uses `http.runWithClient` with `MockClient`) |
+| `test/widgets_test.dart` | `ServerDownPage` content and no back button; `tempLockUser` countdown and navigation to the target page |
+| `test/widget_test.dart` | placeholder, asserts `true` |
 
-## 🌻 License
+Not covered by tests: `biometricAuth` (needs a `local_auth` platform mock) and `userAuthMonitor` (needs a Firebase Auth mock). There is no coverage threshold. `coverage/lcov.info` is a committed artifact from an earlier run and is not regenerated by CI.
 
-This project is open-source software licensed under the [MIT License](LICENSE.md).
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `flutter analyze` and `flutter test` on every push and pull request, on Flutter 3.38.5.
 
----
+## Limitations and known issues
 
+- **Encryption helpers are weaker than their names suggest.** See [Security considerations](#security-considerations): fixed Salsa20 key, no KDF or MAC for AES, single-round SHA-256.
+- **The committed `pubspec.lock` needs a newer toolchain than `pubspec.yaml` says.** The lockfile records `dart: ">=3.10.0 <4.0.0"` and `flutter: ">=3.38.0"`, while `pubspec.yaml` allows Flutter `>=3.29.0`. Working on this repository with an older Flutter may need a fresh `flutter pub get`. App developers who depend on the package are not affected, because pub ignores a dependency's lockfile.
+- **Dependencies are behind.** `flutter pub outdated` lists newer major versions of `firebase_core` (5.x) and `flutter_lints` (6.x), among others.
+- **The repository was created from the Flutter app template.** `.metadata` says `project_type: app`, and the `android/`, `ios/`, `macos/`, `linux/`, `windows/` and `web/` runner folders are template output, not platform implementations.
+- **Platform support is not verified.** Only Android and iOS setup is documented. Desktop and web behaviour has not been tested.
+- **`firebase_auth` and `firebase_core` are hard dependencies**, even for apps that only want the encryption helpers.
+- **The example cannot run as-is.** It has no `pubspec.yaml` and does not call `Firebase.initializeApp()`.
+- **The version history has gaps.** `pubspec.yaml` is at 2.0.0; `CHANGELOG.md` goes from 1.5.0 back to 0.6.5, and older README release notes listed a 0.6.6.
+- `test/widget_test.dart` is a placeholder that always passes.
 
-<h4 align="center">💙 Support the Development of the Dart Secure Project 💙</h4>
+## Contributing
 
-<div align="center">
+Bug reports, fixes and docs improvements are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, branch naming and the PR checklist. Please use the issue templates when you open an issue.
 
-[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?style=for-the-badge&logo=github)](https://github.com/sponsors/Syf-Almjd)
+For a security vulnerability, do not open a public issue with exploit details. Open an issue that asks the maintainer for a private contact.
 
-</div>
-<p align="center">
-  Created with ❤️ by <a href="https://github.com/Syf-Almjd">SaifAlmajd</a>
-</p>
+## License
+
+Released under the [Apache License 2.0](LICENSE).
