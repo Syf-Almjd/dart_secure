@@ -229,6 +229,13 @@ Contributions are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Apache License 2.0. See [LICENSE](LICENSE).
 
+## More projects
+
+- [Ravel](https://github.com/Syf-Almjd/Ravel): zero-trust security gateway for LLM agents
+- [agentic-clean-coded](https://github.com/Syf-Almjd/agentic-clean-coded): template where people and AI agents ship together
+- [flutter_clean_coded](https://github.com/Syf-Almjd/flutter_clean_coded): feature-first Clean Architecture starter
+- [uiflow](https://github.com/Syf-Almjd/uiflow): Flutter UI toolkit on pub.dev
+
 ## Author
 
 **Saif Almajd** - full-stack, Flutter and AI engineer.
