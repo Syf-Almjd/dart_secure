@@ -1,24 +1,8 @@
-<h1 align="center">Dart Secure</h1>
+# Dart Secure
 
-<p align="center">
-  <img src="assets/dartSecure.png" alt="Dart Secure logo" width="200">
-</p>
+A Flutter security toolkit: brute-force lockout, biometric auth, Firebase auth-state routing, AES/Salsa20 helpers and salted hashing in one package.
 
-<p align="center">
-  <b>A Flutter security toolkit: brute-force lockout, biometric auth, Firebase auth-state routing, AES/Salsa20 helpers and salted hashing in one package.</b>
-</p>
-
-<p align="center">
-  <a href="https://pub.dev/packages/dart_secure"><img src="https://img.shields.io/pub/v/dart_secure?logo=dart&label=pub.dev" alt="pub version"></a>
-  <a href="https://pub.dev/packages/dart_secure/score"><img src="https://img.shields.io/pub/points/dart_secure?logo=dart&label=pub%20points" alt="pub points"></a>
-  <img src="https://img.shields.io/badge/Flutter-%3E%3D3.29-02569B?logo=flutter&logoColor=white" alt="Flutter >=3.29">
-  <img src="https://img.shields.io/badge/Dart-%3E%3D3.7-0175C2?logo=dart&logoColor=white" alt="Dart >=3.7">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Syf-Almjd/dart_secure" alt="License"></a>
-  <img src="https://img.shields.io/github/last-commit/Syf-Almjd/dart_secure" alt="Last commit">
-  <a href="https://github.com/Syf-Almjd/dart_secure/stargazers"><img src="https://img.shields.io/github/stars/Syf-Almjd/dart_secure?style=flat&logo=github" alt="Stars"></a>
-</p>
-
----
+[![](https://img.shields.io/pub/v/dart_secure?logo=dart&label=pub.dev)](https://pub.dev/packages/dart_secure)
 
 ## What it does
 
@@ -229,12 +213,11 @@ Contributions are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Apache License 2.0. See [LICENSE](LICENSE).
 
-## More projects
+## Other things I've built
 
-- [Ravel](https://github.com/Syf-Almjd/Ravel): zero-trust security gateway for LLM agents
-- [agentic-clean-coded](https://github.com/Syf-Almjd/agentic-clean-coded): template where people and AI agents ship together
-- [flutter_clean_coded](https://github.com/Syf-Almjd/flutter_clean_coded): feature-first Clean Architecture starter
-- [uiflow](https://github.com/Syf-Almjd/uiflow): Flutter UI toolkit on pub.dev
+- [Ravel](https://github.com/Syf-Almjd/Ravel), checks LLM prompts and answers
+- [fde-agent-kit](https://github.com/Syf-Almjd/fde-agent-kit), evals and failure rehearsal for agents
+- [webhook-relay](https://github.com/Syf-Almjd/webhook-relay), SSRF-safe webhook delivery, Spring Boot
 
 ## Author
 
